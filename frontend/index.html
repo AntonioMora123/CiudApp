@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CiudApp — Campus Irapuato-Salamanca | UG</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Barra superior de estado / Simulación de conectividad -->
+  <div class="system-bar">
+    <div class="system-bar-inner">
+      <span class="badge-srs">SRS v1.0 • Prototipo Funcional MVP</span>
+      <label class="offline-toggle" title="Simular pérdida de conexión a Internet">
+        <input type="checkbox" id="simulateOfflineToggle" />
+        <span>Simular sin conexión a Internet</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Encabezado principal -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">UG</div>
+        <div>
+          <h1>CiudApp</h1>
+          <p>Comunidad Universitaria • Campus Irapuato-Salamanca</p>
+        </div>
+      </div>
+
+      <nav id="mainNav" class="main-nav hidden" aria-label="Navegación principal">
+        <button type="button" class="nav-btn active" data-view="view-my-reports">Mis Reportes</button>
+        <button type="button" class="nav-btn" data-view="view-new-report">+ Nuevo Reporte</button>
+        <button type="button" class="nav-btn" data-view="view-admin-panel" id="navAdminBtn">Panel de Gestión</button>
+      </nav>
+
+      <div id="userSessionBox" class="user-session hidden">
+        <div class="user-meta">
+          <span id="currentUserName" class="user-name">Usuario</span>
+          <span id="currentUserRoleBadge" class="role-badge">Ciudadano</span>
+        </div>
+        <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Alerta global de conectividad o notificaciones -->
+  <div id="globalBanner" class="global-banner hidden" role="alert"></div>
+
+  <main class="container">
+    <!-- VISTA 1: AUTENTICACIÓN -->
+    <section id="view-auth" class="view-section">
+      <div class="auth-grid">
+        <div class="auth-info card">
+          <span class="pill-ug">Universidad de Guanajuato • CIS</span>
+          <h2>Reporte y seguimiento de incidencias universitarias</h2>
+          <p>
+            Plataforma de comunicación entre la comunidad estudiantil/docente y el personal autorizado del
+            <strong>Campus Irapuato-Salamanca</strong> para atender problemas de infraestructura, servicios y necesidades del campus.
+          </p>
+          <ul class="feature-list">
+            <li>Registro estructurado con validación de campos obligatorios.</li>
+            <li>Revisión y confirmación explícita de ubicación en el campus.</li>
+            <li>Seguimiento de estados: <em>Reportado → Recibido → En proceso → Resuelto</em>.</li>
+            <li>Control de acceso por roles: Ciudadano y Usuario Autorizado.</li>
+          </ul>
+
+          <div class="quick-demo-box">
+            <h3>Acceso rápido para pruebas de evaluación</h3>
+            <p class="muted-sm">Inicia sesión con cuentas precargadas para validar permisos y trazabilidad:</p>
+            <div class="quick-demo-actions">
+              <button type="button" class="btn btn-primary" id="demoCitizenBtn">Entrar como Ciudadano (Alumno)</button>
+              <button type="button" class="btn btn-secondary" id="demoAdminBtn">Entrar como Usuario Autorizado</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-forms card">
+          <div class="tabs">
+            <button type="button" class="tab-btn active" data-auth-tab="login">Iniciar Sesión</button>
+            <button type="button" class="tab-btn" data-auth-tab="register">Crear Cuenta</button>
+          </div>
+
+          <!-- Formulario Login -->
+          <form id="loginForm" class="auth-form" novalidate>
+            <div class="form-group">
+              <label for="loginEmail">Correo institucional o usuario <span class="req">*</span></label>
+              <input type="email" id="loginEmail" placeholder="ej. d.baez@ugto.mx" required />
+            </div>
+            <div class="form-group">
+              <label for="loginPassword">Contraseña <span class="req">*</span></label>
+              <input type="password" id="loginPassword" placeholder="••••••••" required />
+            </div>
+            <p id="loginError" class="form-error hidden"></p>
+            <button type="submit" class="btn btn-primary btn-block">Ingresar a CiudApp</button>
+          </form>
+
+          <!-- Formulario Registro -->
+          <form id="registerForm" class="auth-form hidden" novalidate>
+            <div class="form-group">
+              <label for="regName">Nombre completo <span class="req">*</span></label>
+              <input type="text" id="regName" placeholder="Ej. Ana Sofía Martínez" required />
+            </div>
+            <div class="form-group">
+              <label for="regEmail">Correo universitario <span class="req">*</span></label>
+              <input type="email" id="regEmail" placeholder="usuario@ugto.mx" required />
+            </div>
+            <div class="form-group">
+              <label for="regPassword">Contraseña (mín. 6 caracteres) <span class="req">*</span></label>
+              <input type="password" id="regPassword" placeholder="Crea una contraseña" required />
+            </div>
+            <div class="form-group">
+              <label for="regRole">Perfil de cuenta (para validación SRS) <span class="req">*</span></label>
+              <select id="regRole">
+                <option value="ciudadano">Ciudadano (Comunidad Universitaria)</option>
+                <option value="autorizado">Usuario Autorizado de Gestión</option>
+              </select>
+            </div>
+            <p id="registerError" class="form-error hidden"></p>
+            <button type="submit" class="btn btn-primary btn-block">Registrar cuenta</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: MIS REPORTES - CIUDADANO -->
+    <section id="view-my-reports" class="view-section hidden">
+      <div class="section-header">
+        <div>
+          <h2>Mis Reportes Registrados</h2>
+          <p class="muted">Consulta únicamente los reportes asociados a tu cuenta y su estado vigente.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="goToNewReportBtn">+ Registrar Nuevo Reporte</button>
+      </div>
+
+      <div class="filters-bar card">
+        <input type="search" id="mySearchInput" placeholder="Buscar por folio, título o ubicación..." />
+        <select id="myStatusFilter">
+          <option value="TODOS">Todos los estados</option>
+          <option value="Reportado">Reportado</option>
+          <option value="Recibido">Recibido</option>
+          <option value="En proceso">En proceso</option>
+          <option value="Resuelto">Resuelto</option>
+        </select>
+      </div>
+
+      <div id="myReportsList" class="reports-grid"></div>
+    </section>
+
+    <!-- VISTA 3: CREAR NUEVO REPORTE -->
+    <section id="view-new-report" class="view-section hidden">
+      <div class="section-header">
+        <div>
+          <h2>Registrar Nuevo Reporte</h2>
+          <p class="muted">Los campos marcados con <span class="req">*</span> son obligatorios.</p>
+        </div>
+        <button type="button" class="btn btn-outline" id="cancelNewReportBtn">Volver</button>
+      </div>
+
+      <form id="newReportForm" class="card report-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="repTitle">Título del problema <span class="req">*</span></label>
+            <input type="text" id="repTitle" maxlength="90" placeholder="Ej. Fuga de agua en sanitarios de Edificio B" />
+            <small class="field-error" id="errTitle"></small>
+          </div>
+
+          <div class="form-group">
+            <label for="repCategory">Categoría <span class="req">*</span></label>
+            <select id="repCategory">
+              <option value="">Selecciona una categoría...</option>
+              <option value="Infraestructura y Edificios">Infraestructura y Edificios</option>
+              <option value="Servicios Básicos (Agua / Luz)">Servicios Básicos (Agua / Luz)</option>
+              <option value="Conectividad y Laboratorios">Conectividad y Laboratorios</option>
+              <option value="Áreas Verdes y Limpieza">Áreas Verdes y Limpieza</option>
+              <option value="Seguridad y Accesibilidad">Seguridad y Accesibilidad</option>
+              <option value="Mobiliario y Equipamiento">Mobiliario y Equipamiento</option>
+            </select>
+            <small class="field-error" id="errCategory"></small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="repDescription">Descripción detallada <span class="req">*</span></label>
+          <textarea id="repDescription" rows="3" placeholder="Describe qué ocurre, desde cuándo se detectó y cualquier referencia útil para atenderlo..."></textarea>
+          <small class="field-error" id="errDescription"></small>
+        </div>
+
+        <!-- Selección y Confirmación de Ubicación -->
+        <div class="location-box">
+          <div class="location-header">
+            <h3>1. Ubicación en el Campus Irapuato-Salamanca <span class="req">*</span></h3>
+            <span id="locationConfirmedTag" class="status-pill status-pending">Pendiente de confirmar</span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="repCampusZone">Sede / Área del Campus <span class="req">*</span></label>
+              <select id="repCampusZone">
+                <option value="">Selecciona sede o edificio...</option>
+                <option value="Sede Salamanca (DICIS) - Edificio A">Sede Salamanca (DICIS) - Edificio A</option>
+                <option value="Sede Salamanca (DICIS) - Edificio B / Laboratorios">Sede Salamanca (DICIS) - Edificio B / Laboratorios</option>
+                <option value="Sede Salamanca (DICIS) - Biblioteca y Cafetería">Sede Salamanca (DICIS) - Biblioteca y Cafetería</option>
+                <option value="Sede Salamanca (DICIS) - Estacionamiento y Accesos">Sede Salamanca (DICIS) - Estacionamiento y Accesos</option>
+                <option value="Sede Irapuato (DICIVA) - Aulas Principales">Sede Irapuato (DICIVA) - Aulas Principales</option>
+                <option value="Sede Irapuato (DICIVA) - Talleres y Plantas Piloto">Sede Irapuato (DICIVA) - Talleres y Plantas Piloto</option>
+                <option value="Sede Yuriria (DEM) - Edificio Académico">Sede Yuriria (DEM) - Edificio Académico</option>
+              </select>
+              <small class="field-error" id="errZone"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="repLocationRef">Referencia específica <span class="req">*</span></label>
+              <input type="text" id="repLocationRef" placeholder="Ej. Planta baja, junto al laboratorio de electrónica" />
+              <small class="field-error" id="errLocRef"></small>
+            </div>
+          </div>
+
+          <!-- Croquis interactivo del campus -->
+          <div class="campus-map-wrapper">
+            <p class="muted-sm">Haz clic en el croquis para marcar el punto exacto del incidente:</p>
+            <div id="campusMapCanvas" class="campus-map" role="button" tabindex="0" aria-label="Croquis interactivo del campus">
+              <div class="map-zone z1">Edificios A/B</div>
+              <div class="map-zone z2">Laboratorios</div>
+              <div class="map-zone z3">Biblioteca / Cafetería</div>
+              <div class="map-zone z4">Áreas Verdes / Acceso</div>
+              <div id="mapPin" class="map-pin" style="left: 48%; top: 45%;" title="Ubicación seleccionada">📍</div>
+            </div>
+            <div class="map-footer">
+              <span id="coordsDisplay" class="muted-sm">Coordenadas relativas: X: 48%, Y: 45%</span>
+              <button type="button" id="confirmLocationBtn" class="btn btn-secondary btn-sm">
+                ✓ Revisar y confirmar ubicación
+              </button>
+            </div>
+          </div>
+          <small class="field-error" id="errLocationConfirm"></small>
+        </div>
+
+        <!-- Evidencia Visual Opcional -->
+        <div class="form-group">
+          <label for="repEvidence">Evidencia fotográfica <span class="optional-tag">(Opcional)</span></label>
+          <input type="file" id="repEvidence" accept="image/*" />
+          <div id="evidencePreviewContainer" class="evidence-preview hidden">
+            <img id="evidencePreviewImg" alt="Vista previa de evidencia adjunta" />
+            <button type="button" id="removeEvidenceBtn" class="btn btn-outline btn-sm">Quitar fotografía</button>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Enviar Reporte</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- VISTA 4: PANEL DE GESTIÓN - USUARIO AUTORIZADO -->
+    <section id="view-admin-panel" class="view-section hidden">
+      <div class="section-header">
+        <div>
+          <h2>Panel de Gestión de Reportes</h2>
+          <p class="muted">Consulta organizada de todos los reportes del campus y actualización de estado.</p>
+        </div>
+      </div>
+
+      <!-- Indicadores rápidos -->
+      <div class="kpi-grid" id="adminKpis"></div>
+
+      <div class="filters-bar card">
+        <input type="search" id="adminSearchInput" placeholder="Buscar por folio, ciudadano, título o sede..." />
+        <select id="adminCategoryFilter">
+          <option value="TODAS">Todas las categorías</option>
+          <option value="Infraestructura y Edificios">Infraestructura y Edificios</option>
+          <option value="Servicios Básicos (Agua / Luz)">Servicios Básicos (Agua / Luz)</option>
+          <option value="Conectividad y Laboratorios">Conectividad y Laboratorios</option>
+          <option value="Áreas Verdes y Limpieza">Áreas Verdes y Limpieza</option>
+          <option value="Seguridad y Accesibilidad">Seguridad y Accesibilidad</option>
+          <option value="Mobiliario y Equipamiento">Mobiliario y Equipamiento</option>
+        </select>
+        <select id="adminStatusFilter">
+          <option value="TODOS">Todos los estados</option>
+          <option value="Reportado">Reportado</option>
+          <option value="Recibido">Recibido</option>
+          <option value="En proceso">En proceso</option>
+          <option value="Resuelto">Resuelto</option>
+        </select>
+      </div>
+
+      <div id="adminReportsList" class="reports-grid"></div>
+    </section>
+  </main>
+
+  <!-- MODAL DE DETALLE DE REPORTE Y GESTIÓN DE ESTADO -->
+  <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalReportTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span id="modalFolio" class="folio-tag">CIUD-2026-001</span>
+          <h3 id="modalReportTitle">Título del reporte</h3>
+        </div>
+        <button type="button" id="closeModalBtn" class="close-btn" aria-label="Cerrar">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="detail-meta-grid">
+          <div><strong>Estado actual:</strong> <span id="modalStatusBadge"></span></div>
+          <div><strong>Categoría:</strong> <span id="modalCategory"></span></div>
+          <div><strong>Reportado por:</strong> <span id="modalAuthor"></span></div>
+          <div><strong>Fecha de registro:</strong> <span id="modalDate"></span></div>
+          <div class="full-col"><strong>Ubicación confirmada:</strong> <span id="modalLocation"></span></div>
+        </div>
+
+        <div class="detail-block">
+          <h4>Descripción del problema</h4>
+          <p id="modalDescription"></p>
+        </div>
+
+        <div id="modalEvidenceBlock" class="detail-block hidden">
+          <h4>Evidencia visual adjunta</h4>
+          <img id="modalEvidenceImg" class="modal-evidence-img" alt="Evidencia del reporte" />
+        </div>
+
+        <!-- Control de actualización solo para Usuarios Autorizados -->
+        <div id="adminActionBox" class="admin-action-box hidden">
+          <h4>Actualizar estado del reporte</h4>
+          <div class="status-update-controls">
+            <select id="newStatusSelect">
+              <option value="Reportado">Reportado</option>
+              <option value="Recibido">Recibido</option>
+              <option value="En proceso">En proceso</option>
+              <option value="Resuelto">Resuelto</option>
+            </select>
+            <input type="text" id="statusNoteInput" placeholder="Nota de seguimiento (opcional)..." />
+            <button type="button" id="requestStatusChangeBtn" class="btn btn-primary">Guardar estado</button>
+          </div>
+        </div>
+
+        <!-- Historial de cambios de estado (Entidad HistorialEstado - Sección 6.2) -->
+        <div class="detail-block">
+          <h4>Historial de seguimiento</h4>
+          <ul id="modalHistoryList" class="history-timeline"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIRMACIÓN DE ACCIÓN CRÍTICA -->
+  <div id="confirmActionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <h3>Confirmar actualización de estado</h3>
+      <p id="confirmActionText">¿Deseas cambiar el estado de este reporte?</p>
+      <div class="modal-actions">
+        <button type="button" id="cancelConfirmActionBtn" class="btn btn-outline">Cancelar</button>
+        <button type="button" id="executeConfirmActionBtn" class="btn btn-primary">Sí, actualizar estado</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p>CiudApp • Especificación de Requisitos de Software (ISO/IEC/IEEE 29148:2018) • Campus Irapuato-Salamanca, UG.</p>
+    <p class="muted-sm">Nota: El sistema facilita la comunicación y el seguimiento; no ejecuta directamente la reparación física.</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

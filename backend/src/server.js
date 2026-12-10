@@ -5,6 +5,7 @@ import app from './app.js';
 import pool, {
     testConnection
 } from './config/db.config.js';
+import { ensureDemoUsers } from './routes/auth.routes.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -13,6 +14,7 @@ const startServer = async () => {
     try {
         // Verificar la base de datos
         await testConnection();
+        await ensureDemoUsers();
 
         // Iniciar Express
         const server = app.listen(

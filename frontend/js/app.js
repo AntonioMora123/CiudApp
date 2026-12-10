@@ -104,29 +104,50 @@ let state = {
   pendingStatusChange: null
 };
 
-// Inicialización de persistencia local
-function initStorage() {
-  if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
-    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(DEFAULT_USERS));
-  }
-  if (!localStorage.getItem(STORAGE_KEYS.REPORTS)) {
-    localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(DEFAULT_REPORTS));
-  }
-  state.users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
-  state.reports = JSON.parse(localStorage.getItem(STORAGE_KEYS.REPORTS));
+const API_BASE = "/api";
 
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    },
+    ...options
+  });
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.message || "No se pudo completar la solicitud.");
+  }
+
+  return data;
+}
+
+async function loadReports() {
+  if (!state.currentUser) {
+    state.reports = [];
+    return;
+  }
+
+  const data = await apiRequest(
+    `/reports?userId=${encodeURIComponent(state.currentUser.id)}&role=${encodeURIComponent(state.currentUser.role)}`
+  );
+  state.reports = data.reports || [];
+}
+
+async function initStorage() {
+  state.users = [];
+  state.reports = [];
   const savedSession = localStorage.getItem(STORAGE_KEYS.SESSION);
   if (savedSession) {
     state.currentUser = JSON.parse(savedSession);
+    try {
+      await loadReports();
+    } catch (error) {
+      state.currentUser = null;
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+    }
   }
-}
-
-function saveUsers() {
-  localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users));
-}
-
-function saveReports() {
-  localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(state.reports));
 }
 
 // Simulación de conectividad
@@ -203,19 +224,26 @@ function updateHeaderUI() {
   }
 }
 
-function loginUser(user) {
+async function loginUser(credentials) {
   if (isOffline()) {
     showBanner("Error de conexión: No se pudo validar la sesión sin acceso a Internet.", "error");
     return;
   }
-  state.currentUser = user;
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
-  showBanner(`Bienvenido(a), ${user.name}.`, "success");
+
+  const data = await apiRequest("/auth/login", {
+    method: "POST",
+    body: JSON.stringify(credentials)
+  });
+  state.currentUser = data.user;
+  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(data.user));
+  await loadReports();
+  showBanner(`Bienvenido(a), ${data.user.name}.`, "success");
   updateHeaderUI();
 }
 
 function logoutUser() {
   state.currentUser = null;
+  state.reports = [];
   localStorage.removeItem(STORAGE_KEYS.SESSION);
   showBanner("Sesión cerrada correctamente. Tus reportes permanecen guardados.", "warning");
   updateHeaderUI();
@@ -249,9 +277,15 @@ function createReportCard(report, showAuthor = false) {
   return card;
 }
 
-function renderMyReports() {
+async function renderMyReports() {
   if (isOffline()) {
     showBanner("Sin conexión a Internet: No es posible consultar los reportes en este momento.", "error");
+    return;
+  }
+  try {
+    await loadReports();
+  } catch (error) {
+    showBanner(error.message, "error");
     return;
   }
   const container = document.getElementById("myReportsList");
@@ -275,9 +309,15 @@ function renderMyReports() {
   filtered.forEach((rep) => container.appendChild(createReportCard(rep, false)));
 }
 
-function renderAdminPanel() {
+async function renderAdminPanel() {
   if (isOffline()) {
     showBanner("Sin conexión a Internet: No se pudo actualizar el listado de gestión.", "error");
+    return;
+  }
+  try {
+    await loadReports();
+  } catch (error) {
+    showBanner(error.message, "error");
     return;
   }
   const kpiContainer = document.getElementById("adminKpis");
@@ -342,7 +382,7 @@ function updateLocationConfirmationUI() {
   }
 }
 
-function handleNewReportSubmit(e) {
+async function handleNewReportSubmit(e) {
   e.preventDefault();
   document.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
 
@@ -390,39 +430,28 @@ function handleNewReportSubmit(e) {
     return;
   }
 
-  const nextNum = String(state.reports.length + 1).padStart(3, "0");
-  const folio = `CIUD-2026-${nextNum}`;
-  const now = formatNow();
+  try {
+    const data = await apiRequest("/reports", {
+      method: "POST",
+      body: JSON.stringify({
+        userId: state.currentUser.id,
+        title,
+        category,
+        description,
+        zone,
+        locationRef,
+        coords: state.selectedCoords,
+        locationConfirmed: state.locationConfirmed,
+        evidenceDataUrl: state.evidenceBase64
+      })
+    });
 
-  const newReport = {
-    id: folio,
-    authorId: state.currentUser.id,
-    authorName: state.currentUser.name,
-    title,
-    category,
-    description,
-    zone,
-    locationRef,
-    coords: { ...state.selectedCoords },
-    status: "Reportado",
-    createdAt: now,
-    evidenceDataUrl: state.evidenceBase64,
-    history: [
-      {
-        status: "Reportado",
-        date: now,
-        by: state.currentUser.name,
-        note: "Reporte registrado y ubicación confirmada por el ciudadano."
-      }
-    ]
-  };
-
-  state.reports.unshift(newReport);
-  saveReports();
-
-  // Confirmación con identificador del reporte
-  showBanner(`¡Reporte registrado con éxito! Folio asignado: ${folio}.`, "success");
-  switchView("view-my-reports");
+    state.reports.unshift(data.report);
+    showBanner(`¡Reporte registrado con éxito! Folio asignado: ${data.report.id}.`, "success");
+    switchView("view-my-reports");
+  } catch (error) {
+    showBanner(error.message, "error");
+  }
 }
 
 // Modal de detalle y actualización de estado
@@ -486,8 +515,8 @@ function escapeHtml(str) {
 }
 
 // Eventos del DOM
-document.addEventListener("DOMContentLoaded", () => {
-  initStorage();
+document.addEventListener("DOMContentLoaded", async () => {
+  await initStorage();
   updateHeaderUI();
 
   // Tabs de Auth
@@ -502,33 +531,40 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Accesos rápidos de prueba
-  document.getElementById("demoCitizenBtn").addEventListener("click", () => {
-    loginUser(state.users.find((u) => u.role === "ciudadano"));
+  document.getElementById("demoCitizenBtn").addEventListener("click", async () => {
+    try {
+      await loginUser({ email: "d.baez@ugto.mx", password: "123456" });
+    } catch (error) {
+      showBanner(error.message, "error");
+    }
   });
 
-  document.getElementById("demoAdminBtn").addEventListener("click", () => {
-    loginUser(state.users.find((u) => u.role === "autorizado"));
+  document.getElementById("demoAdminBtn").addEventListener("click", async () => {
+    try {
+      await loginUser({ email: "admin@ciudapp.local", password: "123456" });
+    } catch (error) {
+      showBanner(error.message, "error");
+    }
   });
 
   // Login manual
-  document.getElementById("loginForm").addEventListener("submit", (e) => {
+  document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = document.getElementById("loginEmail").value.trim().toLowerCase();
     const pass = document.getElementById("loginPassword").value;
     const errEl = document.getElementById("loginError");
 
-    const found = state.users.find((u) => u.email.toLowerCase() === email && u.password === pass);
-    if (!found) {
-      errEl.textContent = "Credenciales incorrectas. Verifica tu correo y contraseña.";
+    try {
+      await loginUser({ email, password: pass });
+      errEl.classList.add("hidden");
+    } catch (error) {
+      errEl.textContent = error.message;
       errEl.classList.remove("hidden");
-      return;
     }
-    errEl.classList.add("hidden");
-    loginUser(found);
   });
 
   // Registro manual
-  document.getElementById("registerForm").addEventListener("submit", (e) => {
+  document.getElementById("registerForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = document.getElementById("regName").value.trim();
     const email = document.getElementById("regEmail").value.trim().toLowerCase();
@@ -541,25 +577,19 @@ document.addEventListener("DOMContentLoaded", () => {
       errEl.classList.remove("hidden");
       return;
     }
-    if (state.users.some((u) => u.email.toLowerCase() === email)) {
-      errEl.textContent = "Este correo ya se encuentra registrado.";
+    try {
+      await apiRequest("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ name, email, password, role })
+      });
+      errEl.classList.add("hidden");
+      showBanner("Cuenta creada correctamente. Ya puedes iniciar sesión.", "success");
+      document.querySelector('[data-auth-tab="login"]').click();
+      document.getElementById("loginEmail").value = email;
+    } catch (error) {
+      errEl.textContent = error.message;
       errEl.classList.remove("hidden");
-      return;
     }
-
-    const newUser = {
-      id: `USR-${Date.now()}`,
-      name,
-      email,
-      password,
-      role
-    };
-    state.users.push(newUser);
-    saveUsers();
-    errEl.classList.add("hidden");
-    showBanner("Cuenta creada correctamente. Ya puedes iniciar sesión.", "success");
-    document.querySelector('[data-auth-tab="login"]').click();
-    document.getElementById("loginEmail").value = email;
   });
 
   // Navegación principal
@@ -656,7 +686,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("confirmActionModal").classList.add("hidden");
   });
 
-  document.getElementById("executeConfirmActionBtn").addEventListener("click", () => {
+  document.getElementById("executeConfirmActionBtn").addEventListener("click", async () => {
     document.getElementById("confirmActionModal").classList.add("hidden");
     if (isOffline()) {
       showBanner("Error de conexión: No se pudo guardar el cambio de estado.", "error");
@@ -666,18 +696,26 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!report || !state.pendingStatusChange) return;
 
     const { newStatus, note } = state.pendingStatusChange;
-    report.status = newStatus;
-    report.history.push({
-      status: newStatus,
-      date: formatNow(),
-      by: state.currentUser.name,
-      note: note || `Estado actualizado a ${newStatus}.`
-    });
 
-    saveReports();
-    state.pendingStatusChange = null;
-    showBanner(`Estado del reporte ${report.id} actualizado a "${newStatus}".`, "success");
-    openReportDetail(report.id);
-    renderAdminPanel();
+    try {
+      const data = await apiRequest(`/reports/${encodeURIComponent(report.id)}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          userId: state.currentUser.id,
+          status: newStatus,
+          note
+        })
+      });
+
+      state.pendingStatusChange = null;
+      const updatedReport = data.report;
+      const index = state.reports.findIndex((item) => item.id === updatedReport.id);
+      if (index >= 0) state.reports[index] = updatedReport;
+      showBanner(`Estado del reporte ${updatedReport.id} actualizado a "${newStatus}".`, "success");
+      openReportDetail(updatedReport.id);
+      renderAdminPanel();
+    } catch (error) {
+      showBanner(error.message, "error");
+    }
   });
 });

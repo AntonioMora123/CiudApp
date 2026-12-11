@@ -84,6 +84,8 @@ CREATE TABLE reportes (
 
     latitud DECIMAL(10,7),
     longitud DECIMAL(10,7),
+    croquis_x DECIMAL(5,2),
+    croquis_y DECIMAL(5,2),
 
     ubicacion_confirmada BOOLEAN NOT NULL,
 

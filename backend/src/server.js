@@ -14,7 +14,9 @@ const startServer = async () => {
     try {
         // Verificar la base de datos
         await testConnection();
-        await ensureDemoUsers();
+        if (process.env.NODE_ENV !== 'production') {
+            await ensureDemoUsers();
+        }
 
         // Iniciar Express
         const server = app.listen(

@@ -3,102 +3,14 @@
 // Campus Irapuato-Salamanca | Universidad de Guanajuato
 // ============================================================================
 
-const STORAGE_KEYS = {
-  USERS: "ciudapp_users_v1",
-  REPORTS: "ciudapp_reports_v1",
-  SESSION: "ciudapp_session_v1"
-};
-
-// Usuarios iniciales para pruebas de control de acceso
-const DEFAULT_USERS = [
-  {
-    id: "USR-01",
-    name: "Diego Baez (Alumno DICIS)",
-    email: "d.baez@ugto.mx",
-    password: "123456",
-    role: "ciudadano"
-  },
-  {
-    id: "USR-02",
-    name: "Laura Mendoza (Alumno DICIVA)",
-    email: "l.mendoza@ugto.mx",
-    password: "123456",
-    role: "ciudadano"
-  },
-  {
-    id: "ADM-01",
-    name: "Ing. Carlos Ramírez (Infraestructura CIS)",
-    email: "gestion.cis@ugto.mx",
-    password: "admin123",
-    role: "autorizado"
-  }
-];
-
-// Reportes iniciales de muestra
-const DEFAULT_REPORTS = [
-  {
-    id: "CIUD-2026-001",
-    authorId: "USR-01",
-    authorName: "Diego Baez (Alumno DICIS)",
-    title: "Fuga de agua en lavabos de planta baja",
-    category: "Servicios Básicos (Agua / Luz)",
-    description: "Se presenta goteo constante en la llave principal de los sanitarios de hombres del Edificio B.",
-    zone: "Sede Salamanca (DICIS) - Edificio B / Laboratorios",
-    locationRef: "Planta baja, junto a escaleras norte",
-    coords: { x: 64, y: 38 },
-    status: "En proceso",
-    createdAt: "2026-10-12 09:40",
-    evidenceDataUrl: "",
-    history: [
-      { status: "Reportado", date: "2026-10-12 09:40", by: "Diego Baez (Alumno DICIS)", note: "Registro inicial del reporte." },
-      { status: "Recibido", date: "2026-10-12 11:15", by: "Ing. Carlos Ramírez (Infraestructura CIS)", note: "Validado por mantenimiento." },
-      { status: "En proceso", date: "2026-10-13 08:30", by: "Ing. Carlos Ramírez (Infraestructura CIS)", note: "Cuadrilla asignada para cambio de empaque." }
-    ]
-  },
-  {
-    id: "CIUD-2026-002",
-    authorId: "USR-01",
-    authorName: "Diego Baez (Alumno DICIS)",
-    title: "Luminaria fundida en pasillo hacia Biblioteca",
-    category: "Infraestructura y Edificios",
-    description: "Durante el turno vespertino el tramo entre Edificio A y Biblioteca queda con poca visibilidad.",
-    zone: "Sede Salamanca (DICIS) - Biblioteca y Cafetería",
-    locationRef: "Andador techado lado poniente",
-    coords: { x: 35, y: 68 },
-    status: "Reportado",
-    createdAt: "2026-10-13 18:20",
-    evidenceDataUrl: "",
-    history: [
-      { status: "Reportado", date: "2026-10-13 18:20", by: "Diego Baez (Alumno DICIS)", note: "Registro inicial del reporte." }
-    ]
-  },
-  {
-    id: "CIUD-2026-003",
-    authorId: "USR-02",
-    authorName: "Laura Mendoza (Alumno DICIVA)",
-    title: "Falla en punto de acceso Wi-Fi en sala de estudio",
-    category: "Conectividad y Laboratorios",
-    description: "Desconexiones intermitentes en la red institucional dentro de las aulas principales.",
-    zone: "Sede Irapuato (DICIVA) - Aulas Principales",
-    locationRef: "Segundo piso, Aula 204",
-    coords: { x: 28, y: 30 },
-    status: "Resuelto",
-    createdAt: "2026-10-10 13:10",
-    evidenceDataUrl: "",
-    history: [
-      { status: "Reportado", date: "2026-10-10 13:10", by: "Laura Mendoza (Alumno DICIVA)", note: "Registro inicial." },
-      { status: "Resuelto", date: "2026-10-11 16:00", by: "Ing. Carlos Ramírez (Infraestructura CIS)", note: "Access Point reiniciado y reconfigurado." }
-    ]
-  }
-];
-
 // Estado en memoria
 let state = {
-  users: [],
   reports: [],
   currentUser: null,
   locationConfirmed: false,
   selectedCoords: { x: 48, y: 45 },
+  latitude: null,
+  longitude: null,
   evidenceBase64: "",
   activeReportId: null,
   pendingStatusChange: null
@@ -107,11 +19,12 @@ let state = {
 const API_BASE = "/api";
 
 async function apiRequest(path, options = {}) {
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    },
+    credentials: "same-origin",
+    headers: isFormData
+      ? (options.headers || {})
+      : { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options
   });
   const data = await response.json().catch(() => ({}));
@@ -130,29 +43,20 @@ async function loadReports() {
   }
 
   const data = await apiRequest(
-    `/reports?userId=${encodeURIComponent(state.currentUser.id)}&role=${encodeURIComponent(state.currentUser.role)}`
+    "/reports"
   );
   state.reports = data.reports || [];
 }
 
 async function initStorage() {
-  state.users = [];
   state.reports = [];
-  const savedSession = localStorage.getItem(STORAGE_KEYS.SESSION);
-  if (savedSession) {
-    state.currentUser = JSON.parse(savedSession);
-    try {
-      await loadReports();
-    } catch (error) {
-      state.currentUser = null;
-      localStorage.removeItem(STORAGE_KEYS.SESSION);
-    }
+  try {
+    const data = await apiRequest("/auth/me");
+    state.currentUser = data.user;
+    await loadReports();
+  } catch (error) {
+    state.currentUser = null;
   }
-}
-
-// Simulación de conectividad
-function isOffline() {
-  return document.getElementById("simulateOfflineToggle").checked;
 }
 
 function showBanner(message, type = "success") {
@@ -225,26 +129,26 @@ function updateHeaderUI() {
 }
 
 async function loginUser(credentials) {
-  if (isOffline()) {
-    showBanner("Error de conexión: No se pudo validar la sesión sin acceso a Internet.", "error");
-    return;
-  }
-
   const data = await apiRequest("/auth/login", {
     method: "POST",
     body: JSON.stringify(credentials)
   });
   state.currentUser = data.user;
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(data.user));
   await loadReports();
   showBanner(`Bienvenido(a), ${data.user.name}.`, "success");
   updateHeaderUI();
 }
 
-function logoutUser() {
+async function logoutUser() {
+  try {
+    await apiRequest("/auth/logout", { method: "POST" });
+  } catch (error) {
+    showBanner(error.message, "error");
+    return;
+  }
+
   state.currentUser = null;
   state.reports = [];
-  localStorage.removeItem(STORAGE_KEYS.SESSION);
   showBanner("Sesión cerrada correctamente. Tus reportes permanecen guardados.", "warning");
   updateHeaderUI();
 }
@@ -278,10 +182,6 @@ function createReportCard(report, showAuthor = false) {
 }
 
 async function renderMyReports() {
-  if (isOffline()) {
-    showBanner("Sin conexión a Internet: No es posible consultar los reportes en este momento.", "error");
-    return;
-  }
   try {
     await loadReports();
   } catch (error) {
@@ -310,10 +210,6 @@ async function renderMyReports() {
 }
 
 async function renderAdminPanel() {
-  if (isOffline()) {
-    showBanner("Sin conexión a Internet: No se pudo actualizar el listado de gestión.", "error");
-    return;
-  }
   try {
     await loadReports();
   } catch (error) {
@@ -362,6 +258,8 @@ function resetNewReportForm() {
   document.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
   state.locationConfirmed = false;
   state.selectedCoords = { x: 48, y: 45 };
+  state.latitude = null;
+  state.longitude = null;
   state.evidenceBase64 = "";
   updateLocationConfirmationUI();
   document.getElementById("mapPin").style.left = "48%";
@@ -424,26 +322,25 @@ async function handleNewReportSubmit(e) {
     return;
   }
 
-  // No confirmar registro si falla la conexión
-  if (isOffline()) {
-    showBanner("Error de conexión: No se pudo guardar el reporte. Verifica tu red e intenta de nuevo.", "error");
-    return;
-  }
-
   try {
+    const formData = new FormData();
+    formData.append("title", title);
+    formData.append("category", category);
+    formData.append("description", description);
+    formData.append("zone", zone);
+    formData.append("locationRef", locationRef);
+    formData.append("locationConfirmed", String(state.locationConfirmed));
+    if (state.latitude !== null && state.longitude !== null) {
+      formData.append("latitude", String(state.latitude));
+      formData.append("longitude", String(state.longitude));
+    }
+
+    const evidenceFile = document.getElementById("repEvidence").files[0];
+    if (evidenceFile) formData.append("evidence", evidenceFile);
+
     const data = await apiRequest("/reports", {
       method: "POST",
-      body: JSON.stringify({
-        userId: state.currentUser.id,
-        title,
-        category,
-        description,
-        zone,
-        locationRef,
-        coords: state.selectedCoords,
-        locationConfirmed: state.locationConfirmed,
-        evidenceDataUrl: state.evidenceBase64
-      })
+      body: formData
     });
 
     state.reports.unshift(data.report);
@@ -455,8 +352,16 @@ async function handleNewReportSubmit(e) {
 }
 
 // Modal de detalle y actualización de estado
-function openReportDetail(reportId) {
-  const report = state.reports.find((r) => r.id === reportId);
+async function openReportDetail(reportId) {
+  let report;
+  try {
+    const data = await apiRequest(`/reports/${encodeURIComponent(reportId)}`);
+    report = data.report;
+  } catch (error) {
+    showBanner(error.message, "error");
+    return;
+  }
+
   if (!report) return;
 
   state.activeReportId = report.id;
@@ -466,12 +371,16 @@ function openReportDetail(reportId) {
   document.getElementById("modalCategory").textContent = report.category;
   document.getElementById("modalAuthor").textContent = report.authorName;
   document.getElementById("modalDate").textContent = report.createdAt;
-  document.getElementById("modalLocation").textContent = `${report.zone} — ${report.locationRef} (Punto X:${report.coords.x}%, Y:${report.coords.y}%)`;
+  const locationCoordinates = report.latitude !== null && report.longitude !== null
+    ? `Latitud: ${report.latitude}, Longitud: ${report.longitude}`
+    : `Croquis relativo X:${report.coords.x}%, Y:${report.coords.y}%`;
+  document.getElementById("modalLocation").textContent =
+    `${report.zone} — ${report.locationRef} (${locationCoordinates})`;
   document.getElementById("modalDescription").textContent = report.description;
 
   const evBlock = document.getElementById("modalEvidenceBlock");
-  if (report.evidenceDataUrl) {
-    document.getElementById("modalEvidenceImg").src = report.evidenceDataUrl;
+  if (report.evidenceUrl) {
+    document.getElementById("modalEvidenceImg").src = report.evidenceUrl;
     evBlock.classList.remove("hidden");
   } else {
     evBlock.classList.add("hidden");
@@ -528,23 +437,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
       document.getElementById("registerForm").classList.toggle("hidden", isLogin);
     });
-  });
-
-  // Accesos rápidos de prueba
-  document.getElementById("demoCitizenBtn").addEventListener("click", async () => {
-    try {
-      await loginUser({ email: "d.baez@ugto.mx", password: "123456" });
-    } catch (error) {
-      showBanner(error.message, "error");
-    }
-  });
-
-  document.getElementById("demoAdminBtn").addEventListener("click", async () => {
-    try {
-      await loginUser({ email: "admin@ciudapp.local", password: "123456" });
-    } catch (error) {
-      showBanner(error.message, "error");
-    }
   });
 
   // Login manual
@@ -615,6 +507,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
     const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
     state.selectedCoords = { x, y };
+    state.latitude = null;
+    state.longitude = null;
     state.locationConfirmed = false;
     updateLocationConfirmationUI();
     document.getElementById("mapPin").style.left = `${x}%`;
@@ -625,8 +519,33 @@ document.addEventListener("DOMContentLoaded", async () => {
   ["repCampusZone", "repLocationRef"].forEach((id) => {
     document.getElementById(id).addEventListener("input", () => {
       state.locationConfirmed = false;
+      state.latitude = null;
+      state.longitude = null;
       updateLocationConfirmationUI();
     });
+  });
+
+  document.getElementById("useCurrentLocationBtn").addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      document.getElementById("errLocationConfirm").textContent =
+        "Este navegador no permite obtener la ubicación actual.";
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        state.latitude = position.coords.latitude;
+        state.longitude = position.coords.longitude;
+        document.getElementById("coordsDisplay").textContent =
+          `Ubicación actual: ${state.latitude.toFixed(6)}, ${state.longitude.toFixed(6)}`;
+        showBanner("Ubicación actual obtenida. Revísala y confírmala antes de enviar.", "success");
+      },
+      () => {
+        document.getElementById("errLocationConfirm").textContent =
+          "No fue posible obtener la ubicación. Puedes continuar con la referencia textual del campus.";
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
   });
 
   document.getElementById("confirmLocationBtn").addEventListener("click", () => {
@@ -688,10 +607,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("executeConfirmActionBtn").addEventListener("click", async () => {
     document.getElementById("confirmActionModal").classList.add("hidden");
-    if (isOffline()) {
-      showBanner("Error de conexión: No se pudo guardar el cambio de estado.", "error");
-      return;
-    }
     const report = state.reports.find((r) => r.id === state.activeReportId);
     if (!report || !state.pendingStatusChange) return;
 
@@ -701,7 +616,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       const data = await apiRequest(`/reports/${encodeURIComponent(report.id)}/status`, {
         method: "PATCH",
         body: JSON.stringify({
-          userId: state.currentUser.id,
           status: newStatus,
           note
         })

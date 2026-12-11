@@ -3,6 +3,14 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 
 import pool from '../config/db.config.js';
+import {
+    clearSessionCookie,
+    createSession,
+    deleteSession,
+    getSessionId,
+    requireAuth,
+    setSessionCookie
+} from '../middleware/auth.middleware.js';
 
 const router = Router();
 const scryptAsync = promisify(crypto.scrypt);
@@ -84,9 +92,10 @@ router.post('/register', async (req, res, next) => {
         const name = String(req.body.name || '').trim();
         const email = String(req.body.email || '').trim().toLowerCase();
         const password = String(req.body.password || '');
-        const role = req.body.role === 'autorizado' ? 'autorizado' : 'ciudadano';
+        const role = 'ciudadano';
 
-        if (!name || !email || password.length < 6) {
+        if (!name || name.length > 150 || !/^\S+@\S+\.\S+$/.test(email)
+            || password.length < 6 || password.length > 128) {
             return res.status(400).json({
                 success: false,
                 message: 'Nombre, correo y una contraseña de al menos 6 caracteres son obligatorios.'
@@ -131,6 +140,13 @@ router.post('/login', async (req, res, next) => {
         const email = String(req.body.email || '').trim().toLowerCase();
         const password = String(req.body.password || '');
 
+        if (!/^\S+@\S+\.\S+$/.test(email) || password.length > 128) {
+            return res.status(401).json({
+                success: false,
+                message: 'Credenciales incorrectas. Verifica tu correo y contraseña.'
+            });
+        }
+
         const [users] = await pool.execute(
             `SELECT id_usuario, id_rol, nombre, correo, contrasena_hash
              FROM usuarios
@@ -145,10 +161,30 @@ router.post('/login', async (req, res, next) => {
             });
         }
 
+        const sessionId = await createSession(users[0].id_usuario);
+        setSessionCookie(res, sessionId);
+
         return res.json({
             success: true,
             user: publicUser(users[0])
         });
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.get('/me', requireAuth, (req, res) => {
+    res.json({
+        success: true,
+        user: req.user
+    });
+});
+
+router.post('/logout', requireAuth, async (req, res, next) => {
+    try {
+        await deleteSession(req.sessionId);
+        clearSessionCookie(res);
+        return res.json({ success: true });
     } catch (error) {
         next(error);
     }

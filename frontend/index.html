@@ -3,26 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CiudApp — Campus Irapuato-Salamanca | UG</title>
+  <title>CiudApp | Sistema de Reportes Universitarios</title>
+  <link rel="icon" type="image/x-icon" href="assets/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48x48.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <!-- Barra superior de estado / Simulación de conectividad -->
-  <div class="system-bar">
-    <div class="system-bar-inner">
-      <span class="badge-srs">SRS v1.0 • Prototipo Funcional MVP</span>
-      <label class="offline-toggle" title="Simular pérdida de conexión a Internet">
-        <input type="checkbox" id="simulateOfflineToggle" />
-        <span>Simular sin conexión a Internet</span>
-      </label>
-    </div>
-  </div>
-
   <!-- Encabezado principal -->
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-logo" aria-hidden="true">UG</div>
+        <img class="brand-logo" src="assets/logo-ciudapp.png" alt="Logo de CiudApp" />
         <div>
           <h1>CiudApp</h1>
           <p>Comunidad Universitaria • Campus Irapuato-Salamanca</p>
@@ -53,6 +46,7 @@
     <section id="view-auth" class="view-section">
       <div class="auth-grid">
         <div class="auth-info card">
+          <img class="auth-logo" src="assets/logo-ciudapp.png" alt="Logo de CiudApp" />
           <span class="pill-ug">Universidad de Guanajuato • CIS</span>
           <h2>Reporte y seguimiento de incidencias universitarias</h2>
           <p>
@@ -66,14 +60,6 @@
             <li>Control de acceso por roles: Ciudadano y Usuario Autorizado.</li>
           </ul>
 
-          <div class="quick-demo-box">
-            <h3>Acceso rápido para pruebas de evaluación</h3>
-            <p class="muted-sm">Inicia sesión con cuentas precargadas para validar permisos y trazabilidad:</p>
-            <div class="quick-demo-actions">
-              <button type="button" class="btn btn-primary" id="demoCitizenBtn">Entrar como Ciudadano (Alumno)</button>
-              <button type="button" class="btn btn-secondary" id="demoAdminBtn">Entrar como Usuario Autorizado</button>
-            </div>
-          </div>
         </div>
 
         <div class="auth-forms card">
@@ -229,6 +215,9 @@
             </div>
             <div class="map-footer">
               <span id="coordsDisplay" class="muted-sm">Coordenadas relativas: X: 48%, Y: 45%</span>
+              <button type="button" id="useCurrentLocationBtn" class="btn btn-outline btn-sm">
+                Usar mi ubicación actual
+              </button>
               <button type="button" id="confirmLocationBtn" class="btn btn-secondary btn-sm">
                 ✓ Revisar y confirmar ubicación
               </button>
@@ -356,8 +345,7 @@
   </div>
 
   <footer class="app-footer">
-    <p>CiudApp • Especificación de Requisitos de Software (ISO/IEC/IEEE 29148:2018) • Campus Irapuato-Salamanca, UG.</p>
-    <p class="muted-sm">Nota: El sistema facilita la comunicación y el seguimiento; no ejecuta directamente la reparación física.</p>
+    <p>CiudApp •Campus Irapuato-Salamanca, UG.</p>
   </footer>
 
   <script src="js/app.js"></script>

@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 import indexRoutes from './routes/index.routes.js';
 
 const app = express();
+const allowedOrigins = new Set(
+    (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,7 +19,12 @@ const __dirname = path.dirname(__filename);
 app.disable('x-powered-by');
 
 app.use(cors({
-    origin: true,
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.has(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error('Origen no permitido por CORS.'));
+    },
     credentials: true
 }));
 
